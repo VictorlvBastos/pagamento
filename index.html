@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Correção monetária</title>
+<meta name="description" content="Calculadora de correção monetária com pagamento via Pix (QR Code e copia e cola).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--text:#1a1d23;--muted:#6b7280;--line:#e5e7eb;--accent:#0f766e;--accent-t:#fff;--soft:#e6f4f2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101216;--card:#1a1d23;--text:#eef0f3;--muted:#9aa3b0;--line:#2b303a;--accent:#2dd4bf;--accent-t:#06231f;--soft:#12302d}}
+:root[data-theme="dark"]{--bg:#101216;--card:#1a1d23;--text:#eef0f3;--muted:#9aa3b0;--line:#2b303a;--accent:#2dd4bf;--accent-t:#06231f;--soft:#12302d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+h1{font-size:1.25rem;margin:0 0 4px}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 20px}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:6px}
+input[type=month]{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.mode{display:flex;gap:8px;margin:16px 0 20px}
+.mode button{flex:1;font:inherit;font-size:.9rem;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
+.mode button.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+.rows{border-top:1px solid var(--line);margin-top:16px}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:.95rem}
+.row span:first-child{color:var(--muted)}
+.total{margin-top:18px;background:var(--soft);border-radius:12px;padding:16px;text-align:center}
+.total small{display:block;color:var(--muted);margin-bottom:4px}
+.total strong{font-size:2rem;color:var(--accent)}
+.note{color:var(--muted);font-size:.8rem;margin:16px 0 0;line-height:1.4}
+.err{color:#dc2626;font-size:.9rem;margin-top:8px;min-height:1em}
+.btn{width:100%;margin-top:16px;font:inherit;font-weight:600;padding:14px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-t);cursor:pointer}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);margin-top:10px}
+.qrbox{background:#fff;padding:14px;border-radius:12px;width:240px;max-width:100%;margin:18px auto}
+.qrbox svg{display:block;width:100%;height:auto}
+textarea{width:100%;font:.8rem ui-monospace,Menlo,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);resize:none}
+</style>
+</head>
+<body>
+<main id="v-calc">
+  <h1>Correção monetária</h1>
+  <p class="sub">Dívida de R$ 150,00 desde dezembro de 2025, com correção monetária simples de 1,5% ao mês.</p>
+
+  <label for="data">Mês do pagamento</label>
+  <input type="month" id="data" min="2025-12">
+  <div class="err" id="err"></div>
+
+
+  <div class="rows">
+    <div class="row"><span>Valor original</span><span id="orig"></span></div>
+    <div class="row"><span>Início da contagem</span><span id="ini"></span></div>
+    <div class="row"><span>Tempo decorrido</span><span id="tempo">—</span></div>
+    <div class="row"><span>Correção monetária</span><span id="juros">—</span></div>
+  </div>
+
+  <div class="total"><small>Total a pagar</small><strong id="total">—</strong></div>
+  <button type="button" class="btn" id="pagar" disabled>Pagar</button>
+  <p class="note">Contagem por mês completo a partir de dezembro de 2025: pagando em dezembro de 2025 não há correção, e cada mês seguinte soma 1,5%. Cálculo apenas informativo: esta página não processa pagamento.</p>
+</main>
+
+<main id="v-pay" hidden>
+  <h1>Pagamento via Pix</h1>
+  <p class="sub">Leia o QR Code ou copie o código no app do seu banco. O valor já vai preenchido.</p>
+  <div class="total"><small>Valor a pagar</small><strong id="pv">—</strong></div>
+  <div class="qrbox" id="qr" role="img" aria-label="QR Code Pix"></div>
+  <div class="rows"><div class="row"><span>Recebedor</span><span>VICTOR LEITAO VALLE BASTOS</span></div></div>
+  <label for="code" style="margin-top:16px">Pix copia e cola</label>
+  <textarea id="code" readonly rows="4"></textarea>
+  <button type="button" class="btn" id="cp">Copiar código Pix</button>
+  <button type="button" class="btn ghost" id="voltar">Voltar</button>
+  <p class="note">Depois de pagar, guarde o comprovante. Esta página não confirma o pagamento automaticamente.</p>
+</main>
+
+<script src="qrcode.js"></script>
+<script>
+var VALOR = 150, TAXA = 0.015, INICIO = [2025, 12, 1], total = 0;
+var PIX_BASE = "00020101021126330014br.gov.bcb.pix0111074844233275204000053039865802BR5917VICTOR L V BASTOS6009FORTALEZA62070503***6304";
+var brl = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
+var $ = function(id){ return document.getElementById(id); };
+
+function utc(y, m, d){ return Date.UTC(y, m - 1, d); }
+function addMonths(y, m, d, n){
+  var t = (y * 12 + (m - 1)) + n;
+  return utc(Math.floor(t / 12), (t % 12) + 1, d);
+}
+
+function calcular(){
+  var v = $("data").value;
+  $("err").textContent = "";
+  if(!v){ return limpar(); }
+  var p = v.split("-").map(Number);
+  var meses = (p[0] - INICIO[0]) * 12 + (p[1] - INICIO[1]);
+  if(meses < 0){
+    $("err").textContent = "Escolha dezembro de 2025 ou um mês posterior.";
+    return limpar();
+  }
+  var f = meses;
+  var juros = VALOR * TAXA * f;
+  juros = Math.round(juros * 100) / 100;
+  $("tempo").textContent = meses + (meses === 1 ? " mês" : " meses");
+  $("juros").textContent = brl.format(juros);
+  total = VALOR + juros;
+  $("total").textContent = brl.format(total);
+  $("pagar").disabled = false;
+}
+function limpar(){
+  $("tempo").textContent = "—"; $("juros").textContent = "—"; $("total").textContent = "—";
+  total = 0; $("pagar").disabled = true;
+}
+
+$("orig").textContent = brl.format(VALOR);
+$("ini").textContent = "12/2025";
+var h = new Date();
+$("data").value = h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0");
+$("data").addEventListener("input", calcular);
+calcular();
+
+function crc16(s){
+  var c = 0xFFFF;
+  for(var i = 0; i < s.length; i++){
+    c ^= s.charCodeAt(i) << 8;
+    for(var j = 0; j < 8; j++){ c = (c & 0x8000) ? ((c << 1) ^ 0x1021) : (c << 1); c &= 0xFFFF; }
+  }
+  return c.toString(16).toUpperCase().padStart(4, "0");
+}
+function montarPix(v){
+  var a = v.toFixed(2);
+  var campo = "54" + (a.length < 10 ? "0" : "") + a.length + a;
+  var corpo = PIX_BASE.replace("5802BR", campo + "5802BR");
+  return corpo + crc16(corpo);
+}
+function fallback(){
+  var t = $("code");
+  t.focus(); t.select(); t.setSelectionRange(0, t.value.length);
+  var r = false;
+  try { r = document.execCommand("copy"); } catch(e) {}
+  return r;
+}
+function copiar(txt, btn){
+  var o = btn.textContent;
+  function msg(s){ btn.textContent = s; setTimeout(function(){ btn.textContent = o; }, 2500); }
+  function fim(){ msg(fallback() ? "Copiado!" : "Segure no código e copie"); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ msg("Copiado!"); }, fim);
+  } else { fim(); }
+}
+function mostrar(){
+  var pay = location.hash === "#pagar" && total > 0;
+  $("v-calc").hidden = pay;
+  $("v-pay").hidden = !pay;
+  if(!pay) return;
+  var code = montarPix(total);
+  $("pv").textContent = brl.format(total);
+  $("code").value = code;
+  try {
+    var q = qrcode(0, "M"); q.addData(code); q.make();
+    var n = q.getModuleCount(), p = "";
+    for(var r = 0; r < n; r++) for(var c = 0; c < n; c++) if(q.isDark(r, c)) p += "M" + c + " " + r + "h1v1h-1z";
+    $("qr").innerHTML = '<svg viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges"><path d="' + p + '" fill="#000"/></svg>';
+  } catch(e) {
+    $("qr").textContent = "Não foi possível gerar o QR Code. Use o código abaixo.";
+  }
+  window.scrollTo(0, 0);
+}
+$("pagar").addEventListener("click", function(){ location.hash = "pagar"; mostrar(); });
+$("voltar").addEventListener("click", function(){ location.hash = "inicio"; mostrar(); });
+$("code").addEventListener("focus", function(){ this.select(); });
+$("cp").addEventListener("click", function(){ copiar($("code").value, $("cp")); });
+window.addEventListener("hashchange", mostrar);
+mostrar();
+</script>
+</body>
+</html>
